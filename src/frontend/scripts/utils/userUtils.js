@@ -95,7 +95,7 @@ export let getUserById = async (id) => {
             Authorization: `Bearer ${sessionStorage.getItem('token')}`
         }
     })
-    const response_for_get_user = get_user_reponse.json()
+    const response_for_get_user = await get_user_reponse.json()
     if (response_for_get_user.success) {
         return response_for_get_user.user
     } else {

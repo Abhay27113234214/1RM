@@ -366,14 +366,14 @@ function buildPostCard(element, currentUser) {
                     <button class="act" data-action="comment">Comment · <span data-ccount>${comments.length}</span></button>
                     <button class="act share" data-action="share">Share</button>
                 </div>
-                ${lastC ? `<div class="p-comment"><b>${esc(lastC.n || lastC.user?.name || 'User')} · ${get_proper_time_from_start(lastC.t || lastC.createdAt)} ago</b>“${esc(lastC.x || lastC.comment || '')}”</div>` : ''}
+                ${lastC ? `<div class="p-comment"><b>${esc(lastC.n || lastC.user?.name || 'User')} · ${get_proper_time_from_start(lastC.t || lastC.createdAt)} ago</b>“${esc(lastC.comment || '')}”</div>` : ''}
                 <div class="p-cbox" hidden>
                     <input type="text" placeholder="Say something nice…">
                     <button class="btn-primary" data-action="send">Post</button>
                 </div>
             </article>
         </div>
-    `;
+    `; // isme se bhi comments mein x ki zaroorat hi hata di
 }
 
 async function renderPosts(currentUser) {

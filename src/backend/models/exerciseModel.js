@@ -1,8 +1,3 @@
-/**
- * exerciseModel.js
- * Mongoose Schema and Model for Exercises (MVC: Model layer - CommonJS)
- */
-
 const mongoose = require('mongoose');
 
 const exerciseSchema = new mongoose.Schema(
@@ -13,33 +8,19 @@ const exerciseSchema = new mongoose.Schema(
       trim: true,
       unique: true,
     },
-    asset: {
-      type: String,
-      default: 'None',
-      trim: true,
-    },
     equipment_type: {
       type: String,
       default: 'other',
       trim: true,
     },
     primary_muscle_group: {
-      type: String,
-      required: [true, 'Primary muscle group is required'],
-      trim: true,
+      type: mongoose.Schema.Types.ObjectId, 
+      ref: 'muscles',
+      required: [true, 'Primary muscle group is required']
     },
-    other_muscles: {
-      type: [String],
-      default: [],
-    },
+    other_muscles: { type: [{type: mongoose.Schema.Types.ObjectId, ref: 'muscles'}], default: [] },
     exercise_type: {
-      type: String,
-      required: [true, 'Exercise type is required'],
-      trim: true,
-    },
-    measurement: {
-      type: [String],
-      default: ['reps', 'kg'],
+      type: mongoose.Schema.Types.ObjectId, ref: 'exerciseTypes', required: [true, "Exercise type is required"]
     },
     is_custom: {
       type: Boolean,
@@ -72,4 +53,4 @@ const exerciseSchema = new mongoose.Schema(
 const Exercise = mongoose.model('exercises', exerciseSchema);
 
 module.exports = Exercise;
-module.exports.Exercise = Exercise;
+module.exports.Exercise = Exercise; // yeh kyu likha hai 

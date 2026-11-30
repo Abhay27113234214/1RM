@@ -71,7 +71,9 @@ const loginUser = async (request, response) => {
         const token = jwt.sign({
             "id":user_query[0]._id
         }, SECRET_KEY, {"expiresIn":"1hr"})
-        response.send({success: true, user: user_query[0], token: token})
+        const user = user_query[0].toObject()
+        delete user.password
+        response.send({success: true, user: user, token: token})
     } catch (error) {
         response.send({
             success: false,
@@ -94,30 +96,15 @@ const getUserFromToken = async (request, response) => {
 }
 
 const updateUser = async (request, response) => {
-    // const token = request.headers.authorization.split(" ")[1];
-    // const decode = jwt.verify(token, SECRET_KEY)
-    // if (decode) {
-    //     const data = await User.findByIdAndUpdate(decode.id, request.body, {returnDocument: 'after'})
-    //     response.send({
-    //         success: true
-    //     })
-    //     return
-    // } else {
-    //     response.status(504).send({
-    //         success: false,
-    //         reason: "invalid_jwt"
-    //     })
-    //     return
-    // }
     try {
         const id = request.params.id 
         if (id != request.user.id) {
             return response.status(404).send({
                 success: false,
-                reason: "user_not_found"
+                reason: "operation_not_allowed"
             })
         }
-        const data = await User.findByIdAndUpdate(id, request.body, {returnDocument: 'after'})
+        const data = await User.findByIdAndUpdate(id, request.body, {returnDocument: 'after', runValidators: true})
         if (data) {
             return response.status(201).send({
                 success: true
@@ -128,8 +115,8 @@ const updateUser = async (request, response) => {
             reason: 'user_not_found'
         })
     } catch (error) {
-        return response.status(504).send({
-            success: true,
+        return response.status(500).send({
+            success: false,
             reason: error
         })
     }
@@ -144,7 +131,7 @@ const authenticateUserFronToken = (request, response) => {
 const getUserFromId = async (request, response) => {
     try {
         const id = request.params.id
-        const user = await User.findById(id)
+        const user = await User.findById(id).select('-password')
         response.send({
             success: true,
             user
@@ -162,23 +149,29 @@ const deleteUser = async (request, response) => {
     try {
         const id = request.params.id 
         if (!mongoose.Types.ObjectId.isValid(id)) {
-            return res.status(404).send({
+            return response.status(404).send({
                 success: false,
                 reason: "user_not_found"
+            })
+        }
+        if (id != request.user.id) {
+            return response.send({
+                success: false,
+                reason: 'operation_not_allowed'
             })
         }
         const deleted = await User.findByIdAndDelete(id);
         if (!deleted) {
-            return res.status(404).send({
+            return response.status(404).send({
                 success: false,
                 reason: "user_not_found"
             })
         }
-        return res.status(200).send({
+        return response.status(200).send({
             success: true
         })
     } catch (error) {
-        return res.send({
+        return response.send({
             success: false,
             reason: error
         })

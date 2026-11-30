@@ -246,7 +246,7 @@ function setupAuthModal() {
                 sex: document.querySelector('[data-mgroup="sex"] .active')?.textContent || "NA",
                 goal: document.querySelector('[data-mgroup="goal"] .active')?.textContent || "NA",
                 experience: document.querySelector('[data-mgroup="exp"] .on')?.textContent || "NA",
-                trainingDays: document.querySelector('[data-mgroup="days"] .on')?.textContent || "NA"
+                trainingDays: parseInt(document.querySelector('[data-mgroup="days"] .on')?.textContent) || 0
             };
             const result = await addMeasurements(measurements, current_user.id);
             if (result.success) {

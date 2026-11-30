@@ -565,7 +565,7 @@ function setupActionsAndComments(wk, currentUser) {
         const rawTime = c.t || c.createdAt;
         const timeRel = rawTime ? get_proper_time_from_start(rawTime) : 'just now';
         const time = timeRel === 'just now' ? 'just now' : timeRel + ' ago';
-        const text = c.x || c.comment || '';
+        const text = c.comment || ''; // x ki zaroorat hi hata di
         el.innerHTML =
             '<span class="av sm">' + escHtml(initial) + '</span>' +
             '<div class="cmt-body">' +

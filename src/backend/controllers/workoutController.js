@@ -7,6 +7,7 @@ const { Workout } = require('../models/workoutModel');
 const { Exercise } = require('../models/exerciseModel');
 const { request } = require("http");
 const { default: mongoose } = require("mongoose");
+const { escape } = require("lodash");
 
 cloudinary.config({
     secure: true
@@ -44,15 +45,16 @@ const submitWorkout = async (request, response) => {
                         name: new RegExp(`^${escapedName}$`, 'i')
                     });
 
-                    if (!exercise) {
-                        exercise = await Exercise.create({
-                            name: cleanName,
-                            primary_muscle_group: 'other',
-                            exercise_type: exerciseData.type || 'weight_and_reps',
-                            measurement: ['reps', 'kg'],
-                            is_custom: true
-                        });
-                    }
+                    // why this creation step, this is not needed, exercise creation is a whole different function 
+                    // if (!exercise) {
+                    //     exercise = await Exercise.create({
+                    //         name: cleanName,
+                    //         primary_muscle_group: 'other',
+                    //         exercise_type: exerciseData.type || 'weight_and_reps',
+                    //         measurement: ['reps', 'kg'],
+                    //         is_custom: true
+                    //     });
+                    // }
 
                     const sets = Object.entries(
                         exerciseData.sets || {}
@@ -68,7 +70,7 @@ const submitWorkout = async (request, response) => {
                                 convertedSet.kg = Number(set.kg);
                             }
                             if (set.time !== undefined && set.time !== '') {
-                                convertedSet.time = String(set.time);
+                                convertedSet.time = Number(set.time); // time is now stored in number format, so necessary changes need to be made to the frontend
                             }
                             if (set.distance !== undefined && set.distance !== '') {
                                 convertedSet.distance = Number(set.distance);
@@ -81,7 +83,6 @@ const submitWorkout = async (request, response) => {
                         exercise: exercise._id,
                         sets,
                         notes: exerciseData.notes || '',
-                        type: exerciseData.type || 'weight_and_reps'
                     };
                 }
             )
@@ -107,18 +108,19 @@ const submitWorkout = async (request, response) => {
             ? JSON.parse(comments)
             : [];
 
-        const rawVolume = total_volume;
+        const rawVolume = (total_volume !== undefined && total_volume !== '') ? Number(total_volume) : undefined; // total_volume is supposed to be a number now, so necessary changes need to be made to the frontend now
         const workout = await Workout.create({
-            start_time: Number(start_time),
+            start_time: new Date(start_time), // this means that start_time now needs to be recorded in the frontend using Date and not seconds from Unix epoch 
             exercises,
             title,
             description: description || '',
             photos: photoUrls,
             date: Date.now(),
-            total_time: total_time || undefined,
-            total_volume: rawVolume,
+            total_time: total_time || undefined, // this is also supposed to be a number in the frontend
+            total_volume: rawVolume, // this is also supposed to be a number in the frontend 
             comments: parsedComments,
-            user: request.user.id
+            user: request.user.id // the user object that is being used here is from the authentication middleware, which is why 
+            // the id is being accessed by .id and not ._id unlike when the user object is fetched from mongoDB 
         });
 
         return response.status(201).json({
@@ -146,7 +148,8 @@ const submitWorkout = async (request, response) => {
 const getWorkouts = async (request, response) => {
     try {
         const filter = request.body.filter || {};
-        const sort = request.body.sort || { start_time: -1 };
+        const sort = request.body.sort || { start_time: -1 }; // I hope mujhe isme koi changes krne ki zaroorat na pade, 
+        // kyunki this was written with the assumption that the start_time will be stored as a number
 
         const workouts = await Workout.find(filter)
             .populate('user', 'name username email')
@@ -172,8 +175,8 @@ const getWorkout = async (request, response) => {
         const rawId = request.params.id || '';
         const id = rawId.startsWith(':') ? rawId.slice(1) : rawId;
         const workout = await Workout.findById(id)
-            .populate('user', 'name username email')
-            .populate('exercises.exercise');
+            .populate('user', 'name username email') // this is the mongoDB level join 
+            .populate('exercises.exercise'); // this is the mongoDB level join
 
         if (!workout) {
             return response.status(404).json({
@@ -200,8 +203,8 @@ const patchWorkout = async (request, response) => {
         const rawId = request.params.id || '';
         const id = rawId.startsWith(':') ? rawId.slice(1) : rawId;
         const workout = await Workout.findByIdAndUpdate(id, request.body, { returnDocument: 'after' })
-            .populate('user', 'name username email')
-            .populate('exercises.exercise');
+            .populate('user', 'name username email') // I don't think that these are needed here 
+            .populate('exercises.exercise'); // I don't think that these are needed here 
         return response.status(200).json({
             success: true,
             workout
