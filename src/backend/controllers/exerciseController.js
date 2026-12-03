@@ -14,6 +14,7 @@ const mongoose = require('mongoose');
 const Exercise = require('../models/exerciseModel');
 const Muscle = require('../models/muscleModel');
 const ExerciseType = require('../models/exerciseTypeModel');
+const { User } = require('../models/userModel');
 
 /**
  * GET /api/exercises
@@ -34,7 +35,7 @@ const getExercises = async (req, res, next) => {
       });
     };
 
-    const { muscle, equipment, q } = req.query;
+    const { muscle, equipment, q } = req.query; // how is this passed from the frontend ?????, what is query here 
     const filter = {};
 
     if (muscle) {
@@ -48,9 +49,10 @@ const getExercises = async (req, res, next) => {
     if (equipment) {
       filter.equipment_type = new RegExp(`^${escapeRegex(equipment.trim())}$`, 'i');
     }
-    if (q) {
+    if (q && typeof q === 'string') {
       filter.name = new RegExp(escapeRegex(q.trim()), 'i');
     }
+    filter.is_custom = false // only get the global exercises 
 
     // now that I have normalized the muscles and the exercises table, I have to change the way I fetch exercises by the 
     // primary muscle group that they target, I think first I'd have to find the id of the muscle and then all the exercises
@@ -95,15 +97,20 @@ const getExerciseById = async (req, res, next) => {
  * Validates: name, primary_muscle_group, exercise_type, duplicate name check.
  * Returns 201 with the created exercise.
  */
-const createExercise = async (req, res, next) => {
+const createExercise = async (request, response, next) => {
   try {
     const {
-      name,
-      primary_muscle_group,
-      exercise_type,
-      equipment_type,
-      other_muscles,
-    } = req.body || {};
+      name, // this is a string 
+      primary_muscle_group, // I have a dedicated collection for this now
+      // the frontend should return ids for the muscle groups here 
+
+      exercise_type, // I have a dedicated collection for this now
+      // the frontend should return ids for the muscle groups here 
+
+      equipment_type, // this is also a string
+      other_muscles, // this is an array of muscle objects
+      // the frontend should return an array of ids for the muslce groups here
+    } = request.body || {};
 
     const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const toTrimmedString = (val) => {
@@ -125,51 +132,56 @@ const createExercise = async (req, res, next) => {
     const trimmedExerciseType = toTrimmedString(exercise_type);
     const trimmedEquipment = toTrimmedString(equipment_type);
 
-    // 1. Validation: required fields
-    if (!trimmedName) {
-      return res.status(400).json({ success: false, message: 'Exercise name is required' });
-    }
-    if (!trimmedPrimaryMuscle) {
-      return res.status(400).json({
+    if (!trimmedName || !trimmedPrimaryMuscle || !trimmedExerciseType) {
+      return response.status(400).json({
         success: false,
-        message: 'Primary muscle group is required (e.g. chest, back, legs)',
-      });
-    }
-    if (!trimmedExerciseType) {
-      return res.status(400).json({
-        success: false,
-        message: 'Exercise type is required (e.g. weight_and_reps, bodyweight_reps)',
+        reason: 'complete_info_not_provided',
       });
     }
 
     // 2. Check for duplicate name (case-insensitive)
     const existing = await Exercise.findOne({
       name: { $regex: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i') },
+      created_by: request.user.id
     });
+    // here I think that if the user is creating an exercise, it is meant to be in his personal collection of 
+    // exercises, so instead of checking the global exercise space for the exercise mentioned, I think that we 
+    // should check the custom_exercises array of the user
+    // but what if we check the global space for the exercise mentioned and then check if that exercise was 
+    // created by this user then there is no need to create this exercise again, but if it was created by some other 
+    // user then the user is allowed to create this exercise for himself
+
     if (existing) {
-      return res.status(400).json({
+      return response.status(400).json({
         success: false,
-        message: `An exercise named "${trimmedName}" already exists`,
+        reason: `exercise_already_exists`,
       });
     }
 
     // 3. Resolve Muscle and ExerciseType references
-    const [primaryMuscleDoc, exerciseTypeDoc] = await Promise.all([
+    const [primaryMuscleDoc, exerciseTypeDoc, userExists] = await Promise.all([
       findDocByIdOrField(Muscle, 'name', trimmedPrimaryMuscle),
       findDocByIdOrField(ExerciseType, 'type', trimmedExerciseType),
+      User.exists({_id: request.user.id})
     ]);
 
     if (!primaryMuscleDoc) {
-      return res.status(400).json({
+      return response.status(404).json({
         success: false,
-        message: `Primary muscle group "${trimmedPrimaryMuscle}" not found`,
+        reason: `muscle_group_not_found`,
       });
     }
     if (!exerciseTypeDoc) {
-      return res.status(400).json({
+      return response.status(404).json({
         success: false,
-        message: `Exercise type "${trimmedExerciseType}" not found`,
+        reason: `exercise_type_not_found`,
       });
+    }
+    if (!userExists) {
+      return response.status(404).send({
+        success: false,
+        reason: 'user_not_found'
+      })
     }
 
     const otherMuscleIds = [];
@@ -185,9 +197,9 @@ const createExercise = async (req, res, next) => {
 
       for (const { muscleValue, doc } of resolvedMuscles) {
         if (!doc) {
-          return res.status(400).json({
+          return response.status(404).json({
             success: false,
-            message: `Other muscle "${muscleValue}" not found`,
+            reason: `muscle_group_not_found`,
           });
         }
         const idStr = doc._id.toString();
@@ -205,13 +217,24 @@ const createExercise = async (req, res, next) => {
       exercise_type: exerciseTypeDoc._id,
       equipment_type: trimmedEquipment || 'other',
       other_muscles: otherMuscleIds,
+      created_by: request.user.id,
       is_custom: true,
     });
 
-    const savedExercise = await newExercise.save();
-    return res.status(201).json(savedExercise);
-  } catch (err) {
-    next(err);
+    const savedExercise = (await newExercise.save())
+    await savedExercise.populate([{path: 'primary_muscle_group', select: 'name'}, {path: 'other_muscles', select: 'name'}, {path: 'exercise_type', select: 'type'}])
+
+    const updated_user = await User.findByIdAndUpdate(request.user.id, { $addToSet: { 'custom_exercises' : savedExercise._id } })
+
+    return response.status(201).send({
+      success: true,
+      savedExercise
+    })
+  } catch (error) {
+    return response.status(500).send({
+      success: false,
+      error
+    })
   }
 };
 
@@ -263,10 +286,49 @@ const deleteExercise = async (req, res, next) => {
   }
 };
 
+const getCustomExercises = async (request, response) => {
+  try {
+    const user_id = request.user.id
+    const user = await User.findById(user_id).populate({
+      path: 'custom_exercises', 
+      select: ['_id', 'name', 'equipment_type', 'primary_muscle_group', 'other_muscles', 'exercise_type', 'is_custom'],
+      populate: [{
+        path: 'exercise_type', 
+        select: 'type'
+      },
+      {
+        path: 'primary_muscle_group',
+        select: 'name'
+      },
+      {
+        path: 'other_muscles',
+        select: 'name'
+      }]
+    })
+    if (!user) {
+      return response.status(404).send({
+        success: false,
+        reason: 'user_not_found'
+      })
+    }
+    const exercises = user.toObject().custom_exercises
+    return response.status(200).send({
+      success: true,
+      exercises
+    })
+  } catch (error) {
+    return response.status(500).send({
+      success: false,
+      reason: error
+    })
+  }
+}
+
 module.exports = {
   getExercises,
   getExerciseById,
   createExercise,
   updateExercise,
   deleteExercise,
+  getCustomExercises
 };

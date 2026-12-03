@@ -10,6 +10,7 @@ const {
   createExercise,
   updateExercise,
   deleteExercise,
+  getCustomExercises,
 } = require('../controllers/exerciseController');
 const { authenticationMiddleware } = require('../middlewares/authMiddlewares');
 
@@ -17,7 +18,9 @@ const router = express.Router();
 
 router.route('/api/exercises')
   .get(authenticationMiddleware, getExercises)
-  .post(authenticationMiddleware, createExercise);
+  .post(authenticationMiddleware, createExercise)
+
+router.route('/api/exercises/custom').get(authenticationMiddleware, getCustomExercises)
 
 router.route('/api/exercises/:id')
   .get(authenticationMiddleware, getExerciseById)

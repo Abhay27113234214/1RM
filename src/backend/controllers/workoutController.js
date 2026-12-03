@@ -36,25 +36,29 @@ const submitWorkout = async (request, response) => {
             request.body.exercises || '{}'
         );
 
-        const exercises = await Promise.all(
+        // I am going to change the function below to use Exercise IDs to get exercises as IDs are indexed and that may speed up some of the 
+        // fetching and computation. 
+        // That change is going to be based on the assumption that the frontend is going to give the backend the ID of the exercise as well 
+
+
+        const rawExercises = await Promise.all(
             Object.entries(exerciseDictionary).map(
                 async ([exerciseName, exerciseData]) => {
-                    const cleanName = exerciseName.trim();
-                    const escapedName = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                    let exercise = await Exercise.findOne({
-                        name: new RegExp(`^${escapedName}$`, 'i')
-                    });
+                    const id = exerciseData?.id
+                    let exercise = null
+                    if (!mongoose.Types.ObjectId.isValid(id)) {
+                        const cleanName = exerciseName.trim();
+                        if (cleanName){
+                            const escapedName = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                            exercise = await Exercise.findOne({
+                                name: new RegExp(`^${escapedName}$`, 'i')
+                            });
+                        }
+                    } else {
+                        exercise = await Exercise.findById(id);
+                    }
 
-                    // why this creation step, this is not needed, exercise creation is a whole different function 
-                    // if (!exercise) {
-                    //     exercise = await Exercise.create({
-                    //         name: cleanName,
-                    //         primary_muscle_group: 'other',
-                    //         exercise_type: exerciseData.type || 'weight_and_reps',
-                    //         measurement: ['reps', 'kg'],
-                    //         is_custom: true
-                    //     });
-                    // }
+                    if (!exercise) return null
 
                     const sets = Object.entries(
                         exerciseData.sets || {}
@@ -87,6 +91,8 @@ const submitWorkout = async (request, response) => {
                 }
             )
         );
+
+        const exercises = rawExercises.filter(Boolean)
 
         const photoUrls = await Promise.all(
             files.map(async file => {
@@ -145,16 +151,33 @@ const submitWorkout = async (request, response) => {
     }
 };
 
+// this function now returns workouts with an extra field called hasSpotted which the frontend can use 
+// to check whether the user spotted a workout previously or not, without making another request to the server 
 const getWorkouts = async (request, response) => {
     try {
-        const filter = request.body.filter || {};
-        const sort = request.body.sort || { start_time: -1 }; // I hope mujhe isme koi changes krne ki zaroorat na pade, 
-        // kyunki this was written with the assumption that the start_time will be stored as a number
+        const { filter = {}, sort } = request.body || {};
 
-        const workouts = await Workout.find(filter)
+        const workouts = await Workout.find(filter, {
+            start_time: 1,
+            title: 1,
+            description: 1,
+            photos: 1,
+            date: 1,
+            spots: 1,
+            comments: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            exercises: 1,
+            user: 1,
+            total_time: 1,
+            total_volume: 1,
+            hasSpotted: { $in : [new mongoose.Types.ObjectId(request.user.id), { $ifNull: ["$spots", []]}] }
+        })
             .populate('user', 'name username email')
-            .populate('exercises.exercise')
+            .populate({path: 'exercises.exercise', populate: {path: 'exercise_type', select: 'type'}})
+            .populate('comments.user', 'name username')
             .sort(sort);
+        console.log(workouts)
 
         return response.status(200).json({
             success: true,
@@ -174,9 +197,31 @@ const getWorkout = async (request, response) => {
     try {
         const rawId = request.params.id || '';
         const id = rawId.startsWith(':') ? rawId.slice(1) : rawId;
-        const workout = await Workout.findById(id)
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return response.status(422).send({
+                success: false,
+                reason: 'invalid_id'
+            })
+        }
+        const workout = await Workout.findById(id, {
+            start_time: 1,
+            title: 1,
+            description: 1,
+            photos: 1,
+            date: 1,
+            spots: 1,
+            comments: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            exercises: 1,
+            user: 1,
+            total_time: 1,
+            total_volume: 1,
+            hasSpotted: { $in : [new mongoose.Types.ObjectId(request.user.id), { $ifNull: ["$spots", []]}] }
+        })
             .populate('user', 'name username email') // this is the mongoDB level join 
-            .populate('exercises.exercise'); // this is the mongoDB level join
+            .populate({path: 'exercises.exercise', populate: {path: 'exercise_type', select: 'type'}}) // this is the mongoDB level join
+            .populate('comments.user', 'name username');
 
         if (!workout) {
             return response.status(404).json({
@@ -198,23 +243,46 @@ const getWorkout = async (request, response) => {
     }
 };
 
+// the function below is only called when a user wants to edit one of his old workouts and not in the case of spots and 
+// comments 
 const patchWorkout = async (request, response) => {
     try {
-        const rawId = request.params.id || '';
-        const id = rawId.startsWith(':') ? rawId.slice(1) : rawId;
-        const workout = await Workout.findByIdAndUpdate(id, request.body, { returnDocument: 'after' })
-            .populate('user', 'name username email') // I don't think that these are needed here 
-            .populate('exercises.exercise'); // I don't think that these are needed here 
-        return response.status(200).json({
+        const id = request.params.id
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return response.status(400).send({
+                success: false,
+                reason: 'invalid_id'
+            })
+        }
+        const workout = await Workout.findById(id).populate({path: 'user', select: 'name'})
+        if (!workout) {
+            return response.status(404).send({
+                success: false,
+                reason: 'workout_not_found'
+            })
+        }
+        if (workout.user._id.toString() !== request.user.id) {
+            return response.status(403).send({
+                success: false,
+                reason: 'operation_not_allowed'
+            })
+        }
+        const updated_workout = await Workout.findByIdAndUpdate(id, request.body, {returnDocument: 'after', runValidators: true}).populate({path: 'user', select: 'username name'})
+        if (!updated_workout) {
+            return response.status(422).send({
+                success: false,
+                reason: 'please_try_again'
+            }) 
+        }
+        return response.status(200).send({
             success: true,
-            workout
-        });
+            workout: updated_workout
+        })
     } catch (error) {
-        console.error('patchWorkout error:', error);
-        return response.status(500).json({
+        return response.status(500).send({
             success: false,
-            reason: error.message
-        });
+            reason: error
+        })
     }
 };
 
@@ -222,9 +290,22 @@ const deleteWorkout = async (request, response) => {
     try {
         const id = request.params.id 
         if (!mongoose.Types.ObjectId.isValid(id)) {
+            return response.status(400).send({
+                success: false,
+                reason: "invalid_id"
+            })
+        }
+        const workout = await Workout.findById(id);
+        if (!workout) {
             return response.status(404).send({
                 success: false,
-                reason: "workout_not_found"
+                reason: 'workout_not_found'
+            })
+        }
+        if (workout.user.toString() !== request.user.id) {
+            return response.status(403).send({
+                success: false,
+                reason: 'operation_not_allowed'
             })
         }
         const deleted = await Workout.findByIdAndDelete(id)
@@ -238,11 +319,103 @@ const deleteWorkout = async (request, response) => {
             success: true
         })
     } catch (error) {
-        return response.send({
+        return response.status(500).send({
             success: false,
             reason: error
         })
     }
 }
 
-module.exports = { submitWorkout, getWorkouts, getWorkout, patchWorkout, deleteWorkout };
+// here is a decision that I made regarding the spot and unspot functionality 
+// I could have made the spotting functionality as a toggle function, if it is there then remove it and if it is not 
+// then add it, but that I think will only make things complicated so, I have decided to make spot and unspot different 
+// functions with the toggle functionality in the hand of the frontend 
+const spotWorkout = async (request, response) => {
+    try {
+        const id = request.params.id 
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return response.status(400).send({
+                success: false,
+                reason: 'invalid_id'
+            })
+        }
+        const updated_workout = await Workout.findByIdAndUpdate(id, { $addToSet: { spots: request.user.id } }, {returnDocument: 'after'})
+        if (!updated_workout) {
+            return response.status(404).send({
+                success: false,
+                reason: 'workout_not_found'
+            })
+        }
+        return response.status(200).send({
+            success: true
+        })
+    } catch (error) {
+        return response.status(500).send({
+            success: false,
+            reason: error
+        })
+    }
+}
+
+const unspotWorkout = async (request, response) => {
+    try {
+        const id = request.params.id
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return response.status(400).send({
+                success: false,
+                reason: 'invalid_id'
+            })
+        }
+        const updated_workout = await Workout.findByIdAndUpdate(id, { $pull: { spots: request.user.id } }, {returnDocument: 'after'})
+        if (!updated_workout) {
+            return response.status(404).send({
+                success: false,
+                reason: 'workout_not_found'
+            })
+        }
+        return response.status(200).send({
+            success: true
+        })
+    } catch (error) {
+        return response.status(500).send({
+            success: false,
+            reason: error
+        })
+    }
+}
+
+const commentOnWorkout = async (request, response) => {
+    try {
+        const workout_id = request.params.id
+        if (!mongoose.Types.ObjectId.isValid(workout_id)) {
+            return response.status(400).send({
+                success: false,
+                reason: 'invalid_id'
+            })
+        }
+        const {comment} = request.body || {}
+        if (typeof comment !== 'string' || !comment.trim()) {
+            return response.status(400).send({
+                success: false,
+                reason: 'empty_comment'
+            })
+        }
+        const updated_workout = await Workout.findByIdAndUpdate(workout_id, { $push: { comments: { user: request.user.id, comment: comment.trim() } } }, {returnDocument: 'after'})
+        if (!updated_workout) {
+            return response.status(404).send({
+                success: false,
+                reason: 'workout_not_found'
+            })
+        }
+        return response.status(200).send({
+            success: true
+        })
+    } catch (error) {
+        return response.status(500).send({
+            success: false,
+            reason: error
+        })
+    }
+}
+
+module.exports = { submitWorkout, getWorkouts, getWorkout, patchWorkout, deleteWorkout, spotWorkout, unspotWorkout, commentOnWorkout };

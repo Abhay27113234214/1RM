@@ -24,10 +24,6 @@ const commentSchema = mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId, 
         ref: "users"
     },
-    "i": { type: String }, // initials of the user who commented 
-    "n": { type: String }, // name of the user who commented 
-    "h": { type: String }, // handle of the user who commented 
-    "t": { type: Date, default: Date.now }, // the time at which the user commented
     "comment": { type: String, default: "" } // the actual comment 
 }, { timestamps: true }) // vaise maine agr timestamps: true kr rakha hai to shyd time vali field ki zaroorat na pade
 

@@ -1,4 +1,4 @@
-const {submitWorkout, getWorkouts, getWorkout, patchWorkout, deleteWorkout} = require('../controllers/workoutController')
+const {submitWorkout, getWorkouts, getWorkout, patchWorkout, deleteWorkout, spotWorkout, unspotWorkout, commentOnWorkout} = require('../controllers/workoutController')
 const express = require('express')
 const workoutRoutes = express.Router()
 const {authenticationMiddleware} = require("../middlewares/authMiddlewares")
@@ -10,5 +10,8 @@ workoutRoutes.post("/api/workouts/get", authenticationMiddleware, getWorkouts) /
 workoutRoutes.get("/api/workouts/:id", authenticationMiddleware, getWorkout)
 workoutRoutes.patch("/api/workouts/:id", authenticationMiddleware, patchWorkout)
 workoutRoutes.delete("/api/workouts/:id", authenticationMiddleware, deleteWorkout)
+workoutRoutes.patch("/api/workouts/spot/:id", authenticationMiddleware, spotWorkout)
+workoutRoutes.patch("/api/workouts/unspot/:id", authenticationMiddleware, unspotWorkout)
+workoutRoutes.patch("/api/workouts/comment/:id", authenticationMiddleware, commentOnWorkout)
 
 module.exports = {workoutRoutes}

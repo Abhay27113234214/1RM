@@ -5,14 +5,13 @@ const exerciseSchema = new mongoose.Schema(
     name: {
       type: String,
       required: [true, 'Exercise name is required'],
-      trim: true,
-      unique: true,
+      trim: true
     },
     equipment_type: {
       type: String,
       default: 'other',
       trim: true,
-    },
+    }, // I wonder if I should change this to an enum, to only provide a specific set of equipment types
     primary_muscle_group: {
       type: mongoose.Schema.Types.ObjectId, 
       ref: 'muscles',
@@ -26,6 +25,11 @@ const exerciseSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    created_by : {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'users',
+      default: null
+    }
   },
   {
     timestamps: true,
@@ -49,6 +53,8 @@ const exerciseSchema = new mongoose.Schema(
     },
   }
 );
+
+exerciseSchema.index({ name: 1, created_by: 1 }, { unique: true });
 
 const Exercise = mongoose.model('exercises', exerciseSchema);
 

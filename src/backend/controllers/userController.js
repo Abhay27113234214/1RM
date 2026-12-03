@@ -1,5 +1,6 @@
 const {User} = require("../models/userModel")
-const bcrypt = require("bcrypt")
+const bcrypt = require("bcrypt");
+const { request } = require("http");
 const jwt = require("jsonwebtoken")
 const { default: mongoose } = require("mongoose");
 
@@ -84,20 +85,39 @@ const loginUser = async (request, response) => {
     }
 }
 
-const getUserFromToken = async (request, response) => {
-    const user = await User.findById(request.user.id)
-    return response.send({
-        "success": true,
-        "id": user._id.toString(),
-        "email": user.email,
-        "username": user.username,
-        "name": user.name
-    })
+const getUserFromToken = async (request, response) => { // this is used in the getCurrentUser function in the auth utils
+    try {
+        const user = await User.findById(request.user.id)
+        if (!user) {
+            return response.status(404).send({
+                success: false,
+                reason: 'user_not_found'
+            })
+        }
+        return response.send({
+            "success": true,
+            "id": user._id.toString(),
+            "email": user.email,
+            "username": user.username,
+            "name": user.name
+        })
+    } catch (error) {
+        return response.status(500).send({
+            success: false,
+            reason: error
+        })
+    }
 }
 
 const updateUser = async (request, response) => {
     try {
         const id = request.params.id 
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return response.status(404).send({
+                success: false,
+                reason: "user_not_found"
+            })
+        }
         if (id != request.user.id) {
             return response.status(404).send({
                 success: false,
@@ -122,8 +142,9 @@ const updateUser = async (request, response) => {
     }
 }
 
-const authenticateUserFronToken = (request, response) => {
-    response.send({
+const authenticateUserFronToken = (request, response) => { // this is used in the authenticate and authorize user function 
+    // which checks the user's permissions and token before rendering a page
+    return response.send({
         success: true
     })
 }
@@ -131,6 +152,12 @@ const authenticateUserFronToken = (request, response) => {
 const getUserFromId = async (request, response) => {
     try {
         const id = request.params.id
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return response.status(404).send({
+                success: false,
+                reason: "user_not_found"
+            })
+        }
         const user = await User.findById(id).select('-password')
         response.send({
             success: true,
@@ -178,4 +205,94 @@ const deleteUser = async (request, response) => {
     }
 }
 
-module.exports = { createUser, loginUser, getUserFromToken, updateUser, authenticateUserFronToken, getUserFromId, deleteUser }
+const followUser = async (request, response) => {
+    try {
+        if (!mongoose.Types.ObjectId.isValid(request.params.id)) {
+            return response.status(404).send({
+                success: false,
+                reason: "user_not_found"
+            })
+        }
+        if (request.user.id === request.params.id) {
+            return response.status(422).send({
+                success: false,
+                reason: "cannot_follow_yourself"
+            })
+        }
+        const [current_user, other_user] = await Promise.all([
+            User.exists({ _id: request.user.id}),
+            User.exists({ _id: request.params.id})
+        ])
+        if (!current_user || !other_user) {
+            return response.status(404).send({
+                success: false, 
+                reason: 'user_not_found'
+            })
+        }
+        const [updated_current_user, updated_other_user] = await Promise.all([
+            User.findByIdAndUpdate(current_user._id, { $addToSet: {following: other_user._id} }, {returnDocument: 'after', runValidators: true}),
+            User.findByIdAndUpdate(other_user._id, { $addToSet: {followers: current_user._id} }, {returnDocument: 'after', runValidators: true})
+        ])
+        if (!updated_current_user || !updated_other_user) {
+            return response.status(503).send({
+                success: false,
+                reason: 'please_try_again'
+            })
+        }
+        return response.status(200).send({
+            success: true
+        })
+    } catch (error) {
+        return response.status(500).send({
+            success: false,
+            reason: error
+        })
+    }
+}
+
+const unfollowUser = async (request, response) => {
+    try {
+        if (!mongoose.Types.ObjectId.isValid(request.params.id)) {
+            return response.status(404).send({
+                success: false,
+                reason: "user_not_found"
+            })
+        }
+        if (request.user.id === request.params.id) {
+            return response.status(422).send({
+                success: false,
+                reason: "cannot_unfollow_yourself"
+            })
+        }
+        const [current_user, other_user] =  await Promise.all([
+            User.exists({ _id: request.user.id}),
+            User.exists({ _id: request.params.id})
+        ])
+        if (!current_user || !other_user) {
+            return response.status(404).send({
+                success: false,
+                reason: 'user_not_found'
+            })
+        }
+        const [updated_current_user, updated_other_user] = await Promise.all([
+            User.findByIdAndUpdate(current_user._id, { $pull: {following: other_user._id} } , {returnDocument: 'after', runValidators: true}),
+            User.findByIdAndUpdate(other_user._id, { $pull: {followers: current_user._id} } , {returnDocument: 'after', runValidators: true})
+        ])
+        if (!updated_current_user || !updated_other_user) {
+            return response.status(503).send({
+                success: false,
+                reason: 'please_try_again'
+            })
+        }
+        return response.status(200).send({
+            success: true
+        })
+    } catch (error) {
+        return response.status(500).send({
+            success: false,
+            reason: error
+        })
+    }
+}
+
+module.exports = { createUser, loginUser, getUserFromToken, updateUser, authenticateUserFronToken, getUserFromId, deleteUser, followUser, unfollowUser }
