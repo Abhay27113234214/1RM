@@ -10,7 +10,6 @@ export function useWorkoutTimer(startedAt) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    setNow(Date.now());
     const id = setInterval(() => {
       setNow(Date.now());
     }, 1000);

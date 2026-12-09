@@ -3,6 +3,7 @@ import { ToastProvider } from './context/ToastContext';
 import ComingSoonPage from './pages/ComingSoonPage';
 import HomePage from './pages/HomePage';
 import IndexPage from './pages/IndexPage';
+import Workout from './pages/Workout';
 
 export default function App() {
   return (
@@ -14,15 +15,7 @@ export default function App() {
           <Route path="/home" element={<HomePage />} />
           <Route path="/home.html" element={<HomePage />} />
 
-          <Route
-            path="/workout"
-            element={
-              <ComingSoonPage
-                title="Workout Logger"
-                description="This page is queued for the next React conversion step."
-              />
-            }
-          />
+          <Route path="/workout" element={<Workout />} />
           <Route path="/workout.html" element={<Navigate to="/workout" replace />} />
 
           <Route
