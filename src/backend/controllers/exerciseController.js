@@ -13,7 +13,6 @@
 const mongoose = require('mongoose');
 const Exercise = require('../models/exerciseModel');
 const Muscle = require('../models/muscleModel');
-const ExerciseType = require('../models/exerciseTypeModel');
 const { User } = require('../models/userModel');
 
 /**
@@ -58,7 +57,7 @@ const getExercises = async (req, res, next) => {
     // primary muscle group that they target, I think first I'd have to find the id of the muscle and then all the exercises
     // that target that muscle    
     
-    const exercises = await Exercise.find(filter).populate({path: 'primary_muscle_group', select: 'name'}).populate({path: 'exercise_type', select: "type"}).populate('other_muscles', 'name').sort({ name: 1 })
+    const exercises = await Exercise.find(filter).populate({path: 'primary_muscle_group', select: 'name'}).populate('other_muscles', 'name').sort({ name: 1 })
     // filter krne k baad vo saari exercises a jaayenge jisme vo muscle primary hai 
     // fir maine uss id ko populate krdi
     // fir sort krdiya result
@@ -83,7 +82,7 @@ const getExerciseById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Exercise not found' });
     }
 
-    const exercise = await Exercise.findById(id).populate({path:'primary_muscle_group', select: 'name'}).populate({path: 'exercise_type', select: 'type'}).populate('other_muscles', 'name');
+    const exercise = await Exercise.findById(id).populate({path:'primary_muscle_group', select: 'name'}).populate('other_muscles', 'name');
     if (!exercise) {
       return res.status(404).json({ success: false, message: 'Exercise not found' });
     }
@@ -125,12 +124,20 @@ const createExercise = async (request, response, next) => {
       return '';
     };
     const findDocByIdOrField = async (Model, field, value) => {
-      if (mongoose.Types.ObjectId.isValid(value)) {
-        return Model.findById(value);
-      }
-      return Model.findOne({
-        [field]: { $regex: new RegExp(`^${escapeRegex(value)}$`, 'i') },
-      });
+        if (mongoose.Types.ObjectId.isValid(value)) {
+            return Model.findById(value);
+        }
+
+        const escapedValue = escapeRegex(value.trim());
+
+        const regex = new RegExp(
+            `\\b${escapedValue}\\b`,
+            'i'
+        );
+
+        return Model.findOne({
+            [field]: { $regex: regex }
+        });
     };
 
     const trimmedName = toTrimmedString(name);
@@ -165,9 +172,8 @@ const createExercise = async (request, response, next) => {
     }
 
     // 3. Resolve Muscle and ExerciseType references
-    const [primaryMuscleDoc, exerciseTypeDoc, userExists] = await Promise.all([
+    const [primaryMuscleDoc, userExists] = await Promise.all([
       findDocByIdOrField(Muscle, 'name', trimmedPrimaryMuscle),
-      findDocByIdOrField(ExerciseType, 'type', trimmedExerciseType),
       User.exists({_id: request.user.id})
     ]);
 
@@ -177,12 +183,6 @@ const createExercise = async (request, response, next) => {
         reason: `muscle_group_not_found`,
       });
     }
-    if (!exerciseTypeDoc) {
-      return response.status(404).json({
-        success: false,
-        reason: `exercise_type_not_found`,
-      });
-    }
     if (!userExists) {
       return response.status(404).send({
         success: false,
@@ -190,9 +190,21 @@ const createExercise = async (request, response, next) => {
       })
     }
 
+    let parsedOtherMuscles = other_muscles;                                                                        
+   if (typeof other_muscles === 'string' && other_muscles.trim()) {                                                                       
+      try {                                                                                                        
+        parsedOtherMuscles = JSON.parse(other_muscles);                                                            
+      } catch {                                                                                                    
+        return response.status(400).json({                                                                         
+          success: false,                                                                                          
+          reason: 'invalid_other_muscles_format',                                                                  
+        });                                                                                                        
+      }                                                                                                            
+    }                                                                                                              
+    
     const otherMuscleIds = [];
-    if (Array.isArray(other_muscles)) {
-      const cleanedOtherMuscles = other_muscles.map(toTrimmedString).filter(Boolean);
+    if (Array.isArray(parsedOtherMuscles)) {                                                                       
+      const cleanedOtherMuscles = parsedOtherMuscles.map(toTrimmedString).filter(Boolean);
       const seenIds = new Set();
       const resolvedMuscles = await Promise.all(
         cleanedOtherMuscles.map(async (muscleValue) => ({
@@ -213,14 +225,14 @@ const createExercise = async (request, response, next) => {
           seenIds.add(idStr);
           otherMuscleIds.push(doc._id);
         }
-      }
-    }
+      }                                                          
+    }  
 
     // 4. Create and save custom exercise
     const newExercise = new Exercise({
       name: trimmedName,
       primary_muscle_group: primaryMuscleDoc._id,
-      exercise_type: exerciseTypeDoc._id,
+      exercise_type: trimmedExerciseType,
       equipment_type: trimmedEquipment || 'other',
       other_muscles: otherMuscleIds,
       created_by: request.user.id,
@@ -228,7 +240,13 @@ const createExercise = async (request, response, next) => {
     });
 
     const savedExercise = (await newExercise.save())
-    await savedExercise.populate([{path: 'primary_muscle_group', select: 'name'}, {path: 'other_muscles', select: 'name'}, {path: 'exercise_type', select: 'type'}])
+    if (!savedExercise) {
+      return response.status(500).send({
+        success: false,
+        reason: 'internal_server_error'
+      })
+    }
+    await savedExercise.populate([{path: 'primary_muscle_group', select: 'name'}, {path: 'other_muscles', select: 'name'}])
 
     const updated_user = await User.findByIdAndUpdate(request.user.id, { $addToSet: { 'custom_exercises' : savedExercise._id } })
 

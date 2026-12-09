@@ -11,16 +11,15 @@ const exerciseSchema = new mongoose.Schema(
       type: String,
       default: 'other',
       trim: true,
-    }, // I wonder if I should change this to an enum, to only provide a specific set of equipment types
+      enum: ['barbell', 'machine', 'kettlebell', 'dumbbell', 'plate', 'resistance_band', 'suspension_band', 'other']
+    }, 
     primary_muscle_group: {
       type: mongoose.Schema.Types.ObjectId, 
       ref: 'muscles',
       required: [true, 'Primary muscle group is required']
     },
     other_muscles: { type: [{type: mongoose.Schema.Types.ObjectId, ref: 'muscles'}], default: [] },
-    exercise_type: {
-      type: mongoose.Schema.Types.ObjectId, ref: 'exerciseTypes', required: [true, "Exercise type is required"]
-    },
+    exercise_type: {type: String, enum: ['weight_and_reps', 'weighted_bodyweight', 'bodyweight_and_reps', 'assisted_bodyweight', 'duration', 'duration_and_weight', 'distance_and_duration', 'weight_and_duration', 'weight_and_distance', 'distance']},
     is_custom: {
       type: Boolean,
       default: false,

@@ -8,6 +8,7 @@ const { Exercise } = require('../models/exerciseModel');
 const { request } = require("http");
 const { default: mongoose } = require("mongoose");
 const { escape } = require("lodash");
+const { ObjectId } = require("bson");
 
 cloudinary.config({
     secure: true
@@ -32,17 +33,17 @@ const submitWorkout = async (request, response) => {
             comments
         } = request.body;
 
-        if (!(await User.exists({ _id: request.user.id}))) {
+        const current_user = await User.findById(request.user.id)
+        if (!current_user) {
             return response.status(404).send({
                 success: false,
                 reason: 'user_not_found'
             })
         }
 
-        // const exerciseDictionary = JSON.parse(
-        //     request.body.exercises || '{}'
-        // );
-        const exerciseDictionary = request.body.exercises
+        const exerciseDictionary = JSON.parse(
+            request.body.exercises || '{}'
+        );
 
         // I am going to change the function below to use Exercise IDs to get exercises as IDs are indexed and that may speed up some of the 
         // fetching and computation. 
@@ -92,7 +93,8 @@ const submitWorkout = async (request, response) => {
                         });
 
                     return {
-                        exercise: exercise._id,
+                        "exercise": exercise._id,
+                        "exercise_type": exercise.exercise_type,
                         sets,
                         notes: exerciseData.notes || '',
                     };
@@ -101,21 +103,6 @@ const submitWorkout = async (request, response) => {
         );
 
         const exercises = rawExercises.filter(Boolean)
-        // TODO: this is yet to be implemented
-        // for (const exercise of exercises) {
-        //     const [full_exercise_document, exercise_in_user_doc] = await Promise.all([
-        //         Exercise.findById(exercise.exercise),
-        //         User.aggregate([
-        //             { $unwind: "$exercises" },
-        //             { $match: { "exercises.exercise": exercise.exercise } }
-        //         ]) || {}
-        //     ])
-        //     console.log(full_exercise_document)
-        //     console.log(exercise_in_user_doc)
-        //     for (const set of exercise.sets) {
-
-        //     }
-        // }
 
         const photoUrls = await Promise.all(
             files.map(async file => {
@@ -134,8 +121,8 @@ const submitWorkout = async (request, response) => {
         );
 
         const parsedComments = comments
-            // ? JSON.parse(comments)
-            // : [];
+            ? JSON.parse(comments)
+            : [];
 
         const rawVolume = (total_volume !== undefined && total_volume !== '') ? Number(total_volume) : undefined; // total_volume is supposed to be a number now, so necessary changes need to be made to the frontend now
         const workout = await Workout.create({
@@ -152,8 +139,90 @@ const submitWorkout = async (request, response) => {
             // the id is being accessed by .id and not ._id unlike when the user object is fetched from mongoDB 
         });
 
-        // storing the workout in the user document's workouts array 
-        const updated_user = await User.findByIdAndUpdate(request.user.id, { $addToSet: { 'workouts' : workout._id } })
+        // updating the records a user might have
+        for (const exercise of exercises) {
+            let found = false
+            const exercise_in_user = current_user.exercises.find((exer) => {
+                if (exer.exercise.toString() === exercise.exercise.toString()) {
+                    found = true
+                    return true
+                }
+            }) || {}
+            let hw = exercise_in_user?.records?.heaviest_weight || 0
+            let hv = exercise_in_user?.records?.highest_volume || 0
+            let dur = exercise_in_user?.records?.duration || 0
+            let hr = exercise_in_user?.records?.most_reps || 0
+            let horm = exercise_in_user?.records?.orm || 0
+            const exercise_type = exercise.exercise_type
+            if (typeof exercise_type === 'string' && exercise_type.trim()) {
+                if (exercise_type === 'weight_and_reps') {
+                    for (const set of exercise.sets) {
+                        if ((set?.reps || 0) == 0) continue;
+                        let volume = (set?.kg || 0) * (set?.reps || 0)
+                        if (volume > hv) hv = volume
+                        let weight = (set?.kg) || 0 
+                        if (weight > hw) hw = weight 
+                        let orm = weight * (1 + (set?.reps || 0)/30)
+                        if ((set?.reps || 0) === 1) orm = weight
+                        if (orm > horm) horm = orm 
+                        dur = null
+                        hr = null
+                    }
+                } else if (exercise_type === 'weighted_bodyweight') {
+                    for (const set of exercise.sets) {
+                        let volume = ((set?.kg || 0) + (current_user.measurements?.weight || 0))*(set?.reps || 0)
+                        if (volume > hv) hv = volume
+                        let weight = set?.kg || 0
+                        if (weight > hw) hw = weight
+                        horm = null
+                        dur = null 
+                        hr = null
+                    }
+                } else if (exercise_type === 'bodyweight_and_reps') {
+                    for (const set of exercise.sets) {
+                        let reps = set?.reps || 0
+                        if (reps > hr) hr = reps
+                    }
+                    horm = null
+                    dur = null
+                    hw = null
+                    hv = null
+                } else if (exercise_type === 'duration') {
+                    for (const set of exercise.sets) {
+                        let duration = set?.time || 0
+                        if (duration > dur) dur = duration
+                    }
+                }
+            }
+            const toStore = {
+                "exercise": new ObjectId(exercise.exercise.toString()),
+                "records": {
+                    "orm": horm,
+                    "heaviest_weight": hw,
+                    "highest_volume": hv,
+                    "duration": dur,
+                    "most_reps": hr
+                }
+            }
+
+            // replacing or adding the old exercise object with the new one 
+            if (found) {
+                current_user.exercises = current_user.exercises.map((ex) => ex.exercise.toString() === exercise.exercise.toString() ? toStore : ex )
+            } else {
+                current_user.exercises.push(toStore)
+            }
+            
+            found = false
+        }
+
+
+        const updated_current_user = await User.findByIdAndUpdate(request.user.id, { $set : {"exercises" : current_user.exercises} }, {returnDocument: 'after'}, { $addToSet: { 'workouts' : workout._id }})
+        if (!updated_current_user) {
+            return response.status(500).send({
+                success: false,
+                reason: 'internal_server_error'
+            })
+        }
 
         return response.status(201).json({
             success: true,
@@ -200,7 +269,7 @@ const getWorkouts = async (request, response) => {
             hasSpotted: { $in : [new mongoose.Types.ObjectId(request.user.id), { $ifNull: ["$spots", []]}] }
         })
             .populate('user', 'name username email')
-            .populate({path: 'exercises.exercise', populate: {path: 'exercise_type', select: 'type'}})
+            .populate({path: 'exercises.exercise'})
             .populate('comments.user', 'name username')
             .sort(sort);
         console.log(workouts)
@@ -246,7 +315,7 @@ const getWorkout = async (request, response) => {
             hasSpotted: { $in : [new mongoose.Types.ObjectId(request.user.id), { $ifNull: ["$spots", []]}] }
         })
             .populate('user', 'name username email') // this is the mongoDB level join 
-            .populate({path: 'exercises.exercise', populate: {path: 'exercise_type', select: 'type'}}) // this is the mongoDB level join
+            .populate({path: 'exercises.exercise'}) // this is the mongoDB level join
             .populate('comments.user', 'name username');
 
         if (!workout) {

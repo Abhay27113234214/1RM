@@ -10,7 +10,7 @@ const userSchema = new mongoose.Schema({
     sex: { type: String, enum: ["Man", "Woman", "Other"] },
     main_goal: { type: String },
     experience: { type: String, enum: ["Beginner", "Intermediate", "Advanced", "Elite"] }, // ek elite level bhi daalna chahiye 
-    training_days: { type: Number }, // we will change this as you continue loggin your workouts on the application 
+    training_days: { type: Number }, // we will change this as you continue logging your workouts on the application 
     measurements: {
         height: { type: Number },
         weight: { type: Number },
@@ -25,11 +25,12 @@ const userSchema = new mongoose.Schema({
                 required: true
             },
             'records':{
-                '1RM': { type: Number },
+                'orm': { type: Number },
                 'heaviest_weight' : { type: Number },
                 'highest_volume' : { type: Number },
-                'duration' : { type: Number } // I think that this can be stored as a number as duration of an exercise is never going to exceed 
+                'duration' : { type: Number }, // I think that this can be stored as a number as duration of an exercise is never going to exceed 
                 // the limits an integer can store in js
+                'most_reps' : { type: Number }
             }
         }]
     },
