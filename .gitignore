@@ -4,6 +4,7 @@ tests/
 # package*.*
 node_modules/
 package*.*
+!src/frontend/package*.json
 
 # Local Netlify folder
 .netlify
