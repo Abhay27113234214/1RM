@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #F3F0E9;
+  --color-surface: #FBF9F2;
+  --color-ink: #191713;
+  --color-muted: #7E786B;
+  --color-line: #E1DBCB;
+  --color-accent: #FF4A11;
+  --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Fraunces', Georgia, serif;
+}
