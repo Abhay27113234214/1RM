@@ -4,6 +4,7 @@ import ComingSoonPage from './pages/ComingSoonPage';
 import Discover from './pages/Discover';
 import HomePage from './pages/HomePage';
 import IndexPage from './pages/IndexPage';
+import PostPage from './pages/PostPage';
 import Workout from './pages/Workout';
 import ProfilePage from './pages/ProfilePage';
 
@@ -37,24 +38,8 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/profile.html" element={<Navigate to="/profile" replace />} />
 
-          <Route
-            path="/post/:id"
-            element={
-              <ComingSoonPage
-                title="Workout Details"
-                description="This post detail view is queued for the next React conversion step."
-              />
-            }
-          />
-          <Route
-            path="/post.html"
-            element={
-              <ComingSoonPage
-                title="Workout Details"
-                description="This post detail view is queued for the next React conversion step."
-              />
-            }
-          />
+          <Route path="/post/:id" element={<PostPage />} />
+          <Route path="/post.html" element={<PostPage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
