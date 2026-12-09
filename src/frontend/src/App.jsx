@@ -5,6 +5,7 @@ import Discover from './pages/Discover';
 import HomePage from './pages/HomePage';
 import IndexPage from './pages/IndexPage';
 import Workout from './pages/Workout';
+import ProfilePage from './pages/ProfilePage';
 
 export default function App() {
   return (
@@ -33,15 +34,7 @@ export default function App() {
           />
           <Route path="/creator.html" element={<Navigate to="/creator" replace />} />
 
-          <Route
-            path="/profile"
-            element={
-              <ComingSoonPage
-                title="Your Profile"
-                description="This page is queued for the next React conversion step."
-              />
-            }
-          />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/profile.html" element={<Navigate to="/profile" replace />} />
 
           <Route

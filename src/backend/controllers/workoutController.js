@@ -41,9 +41,10 @@ const submitWorkout = async (request, response) => {
             })
         }
 
-        const exerciseDictionary = JSON.parse(
-            request.body.exercises || '{}'
-        );
+        // const exerciseDictionary = JSON.parse(
+        //     request.body.exercises || '{}'
+        // );
+        const exerciseDictionary = request.body.exercises
 
         // I am going to change the function below to use Exercise IDs to get exercises as IDs are indexed and that may speed up some of the 
         // fetching and computation. 
@@ -272,7 +273,6 @@ const getWorkouts = async (request, response) => {
             .populate({path: 'exercises.exercise'})
             .populate('comments.user', 'name username')
             .sort(sort);
-        console.log(workouts)
 
         return response.status(200).json({
             success: true,
