@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from './context/ToastContext';
 import ComingSoonPage from './pages/ComingSoonPage';
+import Discover from './pages/Discover';
 import HomePage from './pages/HomePage';
 import IndexPage from './pages/IndexPage';
 import Workout from './pages/Workout';
@@ -18,16 +19,19 @@ export default function App() {
           <Route path="/workout" element={<Workout />} />
           <Route path="/workout.html" element={<Navigate to="/workout" replace />} />
 
+          <Route path="/discover" element={<Discover />} />
+          <Route path="/discover.html" element={<Navigate to="/discover" replace />} />
+
           <Route
-            path="/discover"
+            path="/creator"
             element={
               <ComingSoonPage
-                title="Discover"
+                title="Creator Profile"
                 description="This page is queued for the next React conversion step."
               />
             }
           />
-          <Route path="/discover.html" element={<Navigate to="/discover" replace />} />
+          <Route path="/creator.html" element={<Navigate to="/creator" replace />} />
 
           <Route
             path="/profile"
