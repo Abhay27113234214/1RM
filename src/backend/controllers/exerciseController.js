@@ -65,7 +65,10 @@ const getExercises = async (req, res, next) => {
 
     return res.status(200).json(exercises);
   } catch (err) {
-    next(err);
+    return res.status(500).send({
+      success: false,
+      reason: err
+    })
   }
 };
 
@@ -87,7 +90,10 @@ const getExerciseById = async (req, res, next) => {
 
     return res.status(200).json(exercise);
   } catch (err) {
-    next(err);
+    return res.status(500).send({
+      success: false,
+      reason: err
+    })
   }
 };
 
@@ -249,6 +255,14 @@ const updateExercise = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Exercise not found' });
     }
 
+    const exercise = await Exercise.findById(id);
+    if (!exercise.toObject().is_custom || exercise.toObject().created_by.toString() != request.user.id) {
+      return res.status(409).send({
+        success: false,
+        reason: 'operation_not_allowed'
+      })
+    }
+
     const updated = await Exercise.findByIdAndUpdate(id, req.body, { // need to change the frontend to pass the appropriate request body here 
       new: true,
       runValidators: true,
@@ -260,7 +274,10 @@ const updateExercise = async (req, res, next) => {
 
     return res.status(200).json(updated);
   } catch (err) {
-    next(err);
+    return res.status(500).send({
+      success: false,
+      reason: err
+    })
   }
 };
 
@@ -275,6 +292,14 @@ const deleteExercise = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Exercise not found' });
     }
 
+    const exercise = await Exercise.findById(id);
+    if (!exercise.toObject().is_custom || exercise.toObject().created_by.toString() != request.user.id) {
+      return res.status(409).send({
+        success: false,
+        reason: 'operation_not_allowed'
+      })
+    }
+
     const deleted = await Exercise.findByIdAndDelete(id);
     if (!deleted) {
       return res.status(404).json({ success: false, message: 'Exercise not found' });
@@ -282,7 +307,10 @@ const deleteExercise = async (req, res, next) => {
 
     return res.status(200).json({ success: true, message: 'Exercise deleted successfully' });
   } catch (err) {
-    next(err);
+    return res.status(500).send({
+      success: false,
+      reason: err
+    })
   }
 };
 

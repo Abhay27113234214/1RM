@@ -1,4 +1,5 @@
 const mongoose = require("mongoose")
+
 const userSchema = new mongoose.Schema({
     "name":{type:String, required:true},
     "username": {type:String, required:true},
@@ -16,6 +17,22 @@ const userSchema = new mongoose.Schema({
         body_fat: { type: Number }
     },
     workouts: {type: [{type: mongoose.Schema.Types.ObjectId, ref: 'workouts'}], default: []},
+    exercises: {
+        type: [{
+            'exercise': {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: 'exercises',
+                required: true
+            },
+            'records':{
+                '1RM': { type: Number },
+                'heaviest_weight' : { type: Number },
+                'highest_volume' : { type: Number },
+                'duration' : { type: Number } // I think that this can be stored as a number as duration of an exercise is never going to exceed 
+                // the limits an integer can store in js
+            }
+        }]
+    },
     following: {type: [{type: mongoose.Schema.Types.ObjectId, ref: 'users'}], default: []},
     followers: {type: [{type: mongoose.Schema.Types.ObjectId, ref: 'users'}], default: []},
     custom_exercises: {type: [{type: mongoose.Schema.Types.ObjectId, ref: 'exercises'}], default: []}

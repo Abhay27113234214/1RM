@@ -32,9 +32,17 @@ const submitWorkout = async (request, response) => {
             comments
         } = request.body;
 
-        const exerciseDictionary = JSON.parse(
-            request.body.exercises || '{}'
-        );
+        if (!(await User.exists({ _id: request.user.id}))) {
+            return response.status(404).send({
+                success: false,
+                reason: 'user_not_found'
+            })
+        }
+
+        // const exerciseDictionary = JSON.parse(
+        //     request.body.exercises || '{}'
+        // );
+        const exerciseDictionary = request.body.exercises
 
         // I am going to change the function below to use Exercise IDs to get exercises as IDs are indexed and that may speed up some of the 
         // fetching and computation. 
@@ -93,6 +101,21 @@ const submitWorkout = async (request, response) => {
         );
 
         const exercises = rawExercises.filter(Boolean)
+        // TODO: this is yet to be implemented
+        // for (const exercise of exercises) {
+        //     const [full_exercise_document, exercise_in_user_doc] = await Promise.all([
+        //         Exercise.findById(exercise.exercise),
+        //         User.aggregate([
+        //             { $unwind: "$exercises" },
+        //             { $match: { "exercises.exercise": exercise.exercise } }
+        //         ]) || {}
+        //     ])
+        //     console.log(full_exercise_document)
+        //     console.log(exercise_in_user_doc)
+        //     for (const set of exercise.sets) {
+
+        //     }
+        // }
 
         const photoUrls = await Promise.all(
             files.map(async file => {
@@ -111,8 +134,8 @@ const submitWorkout = async (request, response) => {
         );
 
         const parsedComments = comments
-            ? JSON.parse(comments)
-            : [];
+            // ? JSON.parse(comments)
+            // : [];
 
         const rawVolume = (total_volume !== undefined && total_volume !== '') ? Number(total_volume) : undefined; // total_volume is supposed to be a number now, so necessary changes need to be made to the frontend now
         const workout = await Workout.create({
@@ -128,6 +151,9 @@ const submitWorkout = async (request, response) => {
             user: request.user.id // the user object that is being used here is from the authentication middleware, which is why 
             // the id is being accessed by .id and not ._id unlike when the user object is fetched from mongoDB 
         });
+
+        // storing the workout in the user document's workouts array 
+        const updated_user = await User.findByIdAndUpdate(request.user.id, { $addToSet: { 'workouts' : workout._id } })
 
         return response.status(201).json({
             success: true,
@@ -309,6 +335,7 @@ const deleteWorkout = async (request, response) => {
             })
         }
         const deleted = await Workout.findByIdAndDelete(id)
+        const updated_user = await User.findByIdAndDelete(request.user.id, { $pull : {'workouts':id} })
         if (!deleted) {
             return response.status(404).send({
                 success: false,

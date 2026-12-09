@@ -15,8 +15,6 @@ const workoutExerciseSchema = mongoose.Schema({
     },
     "sets": [setSchema],
     "notes": {type: String},
-    // "type": {type: String, default: 'weight_and_reps'} // iski zaroorat hai nhi ab kyunki ab to exercise mein hi uski type 
-    // pata chl jaayegi
 })
 
 const commentSchema = mongoose.Schema({
