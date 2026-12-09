@@ -1,0 +1,244 @@
+/* Scoped styles for Workout page: keyframes, pseudo-elements, and dynamic grid columns */
+
+.workout-page {
+  min-height: 100vh;
+}
+
+.workout-page input[type='number']::-webkit-outer-spin-button,
+.workout-page input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.workout-page input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Sticky top bar */
+.wk-bar {
+  background: rgba(243, 240, 233, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  padding-top: env(safe-area-inset-top);
+}
+
+.wk-logo:hover .wk-mark {
+  transform: rotate(180deg);
+}
+
+.wk-mark {
+  transition: transform 0.6s var(--ease);
+}
+
+/* Session strip */
+.wk-sess-strip {
+  box-shadow: 9px 9px 0 var(--accent);
+}
+
+/* Exercise card */
+.wk-ex-card {
+  animation: wkPopIn 0.45s var(--ease) backwards;
+  transition: opacity 0.3s var(--ease), transform 0.3s var(--ease), border-color 0.3s, box-shadow 0.3s var(--ease);
+}
+
+.wk-ex-card:not(.out):hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 74, 17, 0.55);
+  box-shadow: 7px 7px 0 rgba(255, 74, 17, 0.3);
+}
+
+.wk-ex-card.out {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+
+@keyframes wkPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Set rows dynamic CSS grid */
+.wk-sets {
+  --w-kg: 72px;
+  --w-reps: 62px;
+  --w-time: 72px;
+  --w-dist: 72px;
+}
+
+.wk-sets-head,
+.wk-set-row {
+  display: grid;
+  grid-template-columns: var(--cols, 28px minmax(0, 1fr) var(--w-kg) var(--w-reps) 38px 28px);
+  gap: 7px;
+  align-items: center;
+}
+
+@media (min-width: 720px) {
+  .wk-sets {
+    --w-kg: 90px;
+    --w-reps: 80px;
+    --w-time: 84px;
+    --w-dist: 84px;
+  }
+
+  .wk-sets-head,
+  .wk-set-row {
+    gap: 10px;
+  }
+}
+
+.wk-set-row {
+  animation: wkPopIn 0.35s var(--ease) backwards;
+  transition: opacity 0.25s, height 0.3s var(--ease), padding 0.3s var(--ease);
+}
+
+.wk-set-row.done {
+  opacity: 0.5;
+}
+
+.wk-set-row:hover .wk-del-set,
+.wk-del-set:focus-visible {
+  opacity: 1;
+}
+
+@keyframes wkNoNo {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.wk-set-row.nope {
+  animation: wkNoNo 0.3s var(--ease);
+}
+
+/* Smooth note accordion */
+.wk-note-box {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.4s var(--ease);
+}
+
+.wk-note-box.open {
+  grid-template-rows: 1fr;
+}
+
+.wk-note-box > div {
+  overflow: hidden;
+}
+
+/* Eyebrow asterisk pseudo-elements */
+.wk-eyebrow::before {
+  content: '✱';
+  color: var(--accent);
+}
+
+.wk-rd-lbl::before {
+  content: '✱';
+}
+
+/* Add exercise dock animation & hover */
+.wk-add-ex-box {
+  animation: wkPopIn 0.35s var(--ease);
+}
+
+.wk-create-ex:hover .wk-ce-star {
+  transform: rotate(180deg);
+}
+
+.wk-create-ex .wk-ce-star {
+  transition: transform 0.5s var(--ease);
+}
+
+.wk-create-ex:hover .wk-arr,
+.wk-fm-save:hover .wk-arr {
+  transform: translateX(4px);
+}
+
+.wk-arr {
+  transition: transform 0.25s var(--ease);
+}
+
+/* Rest dock slide-up */
+.wk-rest-dock {
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.wk-rd-card {
+  transform: translateY(120%);
+  transition: transform 0.45s var(--ease);
+}
+
+.wk-rest-dock.open .wk-rd-card {
+  transform: none;
+}
+
+.wk-rd-done {
+  animation: wkPopIn 0.4s var(--ease);
+}
+
+.wk-rd-done-star {
+  display: inline-block;
+  animation: spinSlow 6s linear infinite;
+}
+
+/* Modals (Finish & Create Exercise) */
+.wk-modal {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease), visibility 0s 0.3s;
+}
+
+.wk-modal.open {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.3s var(--ease);
+}
+
+.wk-modal-back {
+  background: rgba(25, 23, 19, 0.52);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.wk-modal-panel {
+  transform: translateY(22px) scale(0.965);
+  transition: transform 0.45s var(--ease);
+}
+
+.wk-modal.open .wk-modal-panel {
+  transform: none;
+}
+
+.wk-modal-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translate(12px, 12px);
+  background: var(--accent);
+  border-radius: 20px;
+}
+
+.wk-fm-shot {
+  animation: wkPopIn 0.35s var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workout-page *,
+  .workout-page *::before,
+  .workout-page *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
