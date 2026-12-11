@@ -2,6 +2,9 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
+const dns = require('node:dns');
+
+dns.setServers(['8.8.8.8', '8.8.4.4']);
 
 // https://vite.dev/config/
 export default defineConfig({
