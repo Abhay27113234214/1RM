@@ -2,7 +2,7 @@
 
 **Track every set. Log every session. Never lose your numbers.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-1rm27.netlify.app-FF4A11?style=for-the-badge&logo=netlify&logoColor=white)](https://1rm27.netlify.app/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-ORM-FF4A11?style=for-the-badge&logo=netlify&logoColor=white)](https://onerm-1.onrender.com/)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-green?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Express.js](https://img.shields.io/badge/Express.js-Backend-black?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
