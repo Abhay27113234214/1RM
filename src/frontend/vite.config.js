@@ -18,7 +18,7 @@ export default defineConfig({
     port: 5500,
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'https://onerm-nsib.onrender.com',
         changeOrigin: true,
       },
     },
@@ -26,7 +26,7 @@ export default defineConfig({
   preview: {
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'https://onerm-nsib.onrender.com',
         changeOrigin: true,
       },
     },
