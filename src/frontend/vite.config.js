@@ -18,7 +18,7 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] })
   ],
   server: {
-    port: 5500,
+    // port: 5500,
     proxy: {
       '/api': {
         target: 'https://onerm-nsib.onrender.com',
