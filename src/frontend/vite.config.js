@@ -25,6 +25,7 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+    allowedHosts: ['onerm-1.onrender.com']
   },
   preview: {
     proxy: {
